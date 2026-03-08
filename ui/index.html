@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Birds & the Bees</title>
+
+    <!-- PWA Meta Tags -->
+    <meta name="application-name" content="Birds & the Bees">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Birds & the Bees">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#FFF8E7">
+
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/manifest.json">
+
+    <!-- Apple Touch Icons -->
+    <link rel="apple-touch-icon" href="/icons/icon-512.png">
+
+    <style>
+        :root {
+            --cream: #FFF8E7;
+            --cream-deep: #F9F3E5;
+            --white: #FFFFFF;
+            --gold: #FFD54F;
+            --gold-dark: #FFC107;
+            --black: #2D2D2D;
+            --gray-light: #EDE8DE;
+            --gray: #B5B0A6;
+            --gray-dark: #6B6660;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--cream);
+            min-height: 100vh;
+            color: var(--black);
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 420px;
+            margin: 0 auto;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding-bottom: 90px;
+        }
+
+        /* Header - Low Classic Style */
+        .header {
+            padding: 16px 24px 8px;
+            text-align: center;
+            position: sticky;
+            top: 0;
+            background: var(--cream);
+            z-index: 10;
+        }
+
+        .header h1 {
+            font-size: 12px;
+            font-weight: 300;
+            color: var(--gray-dark);
+            letter-spacing: 4px;
+            text-transform: uppercase;
+        }
+
+        /* Chat Container */
+        .chat-container {
+            flex: 1;
+            padding: 8px 16px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        /* Timeline Date */
+        .timeline-date {
+            text-align: center;
+            margin: 16px 0;
+        }
+
+        .timeline-date span {
+            font-size: 10px;
+            font-weight: 300;
+            color: var(--gray);
+            letter-spacing: 2px;
+        }
+
+        /* Chat Bubble - KakaoTalk Style */
+        .chat-bubble {
+            display: flex;
+            flex-direction: column;
+            max-width: 82%;
+            margin-bottom: 8px;
+            will-change: transform, opacity;
+        }
+
+        .chat-bubble.user {
+            align-items: flex-end;
+            margin-left: auto;
+        }
+
+        .chat-bubble.system {
+            align-items: flex-start;
+        }
+
+        .chat-bubble .bubble-content {
+            padding: 10px 14px;
+            font-size: 14px;
+            line-height: 1.55;
+            word-wrap: break-word;
+            position: relative;
+            transition: transform 0.15s ease;
+        }
+
+        /* User bubble - asymmetric radius */
+        .chat-bubble.user .bubble-content {
+            background: var(--black);
+            color: var(--white);
+            border-radius: 4px 16px 4px 12px;
+        }
+
+        /* System bubble */
+        .chat-bubble.system .bubble-content {
+            background: var(--white);
+            color: var(--black);
+            border: 0.5px solid var(--gray-light);
+            border-radius: 16px 4px 12px 4px;
+        }
+
+        /* Time & Status Row */
+        .bubble-meta {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 4px;
+            font-size: 9px;
+            font-weight: 300;
+            color: var(--gray);
+        }
+
+        .status-icon {
+            opacity: 0;
+            transition: opacity 0.4s ease;
+            font-size: 10px;
+        }
+
+        .status-icon.show {
+            opacity: 0.6;
+        }
+
+        /* Swipe to delete wrapper */
+        .chat-bubble-wrapper {
+            position: relative;
+            will-change: transform;
+            transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .chat-bubble-wrapper.swiping .bubble-content {
+            transform: scale(0.96) skewX(-1.5deg);
+        }
+
+        .chat-bubble-wrapper.removing {
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .chat-bubble-wrapper.removing .chat-bubble {
+            opacity: 0;
+            transform: translateY(-30px) scale(0.9);
+        }
+
+        /* Loading bubble */
+        .loading-bubble {
+            display: none;
+            margin-bottom: 8px;
+        }
+
+        .loading-bubble.active {
+            display: block;
+        }
+
+        .loading-bubble .bubble-content {
+            padding: 10px 14px;
+            background: var(--white);
+            border: 0.5px solid var(--gray-light);
+            border-radius: 16px 4px 12px 4px;
+        }
+
+        .typing-dots {
+            display: flex;
+            gap: 3px;
+            padding: 2px 0;
+        }
+
+        .typing-dots span {
+            width: 4px;
+            height: 4px;
+            background: var(--gray);
+            border-radius: 50%;
+            animation: typingBounce 1.4s infinite ease-in-out;
+        }
+
+        .typing-dots span:nth-child(1) { animation-delay: 0s; }
+        .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes typingBounce {
+            0%, 80%, 100% { transform: scale(0.7); opacity: 0.4; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            padding: 80px 20px;
+            color: var(--gray);
+        }
+
+        .empty-state p {
+            font-size: 12px;
+            font-weight: 300;
+            line-height: 2;
+            letter-spacing: 1px;
+        }
+
+        /* Input Area - Bubble Style */
+        .input-area {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            max-width: 420px;
+            margin: 0 auto;
+            background: var(--cream);
+            padding: 12px 16px 20px;
+        }
+
+        /* Input bubble */
+        .input-bubble {
+            display: flex;
+            align-items: flex-end;
+            gap: 8px;
+            background: var(--white);
+            border: 0.5px solid var(--gray-light);
+            border-radius: 20px;
+            padding: 8px 12px;
+            transition: all 0.2s ease;
+        }
+
+        .input-bubble:focus-within {
+            border-color: var(--gray);
+            box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+        }
+
+        .input-bubble textarea {
+            flex: 1;
+            border: none;
+            resize: none;
+            font-size: 14px;
+            font-family: inherit;
+            line-height: 1.45;
+            max-height: 80px;
+            padding: 2px 0;
+            background: transparent;
+            color: var(--black);
+            outline: none;
+        }
+
+        .input-bubble textarea::placeholder {
+            color: var(--gray);
+            font-weight: 300;
+        }
+
+        /* Recording ripple */
+        .recording-ripple {
+            position: absolute;
+            bottom: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--gold);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .recording-ripple.active {
+            animation: ripplePulse 1.5s infinite ease-out;
+        }
+
+        @keyframes ripplePulse {
+            0% {
+                transform: translateX(-50%) scale(0.5);
+                opacity: 0.3;
+            }
+            100% {
+                transform: translateX(-50%) scale(2);
+                opacity: 0;
+            }
+        }
+
+        .icon-btn {
+            width: 32px;
+            height: 32px;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+            background: transparent;
+            color: var(--gray-dark);
+        }
+
+        .icon-btn:hover {
+            background: var(--gray-light);
+        }
+
+        .icon-btn.recording {
+            color: #E53935;
+            animation: micPulse 1s infinite;
+        }
+
+        @keyframes micPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .send-btn {
+            background: var(--black);
+            color: var(--white);
+        }
+
+        .send-btn:hover {
+            background: var(--gray-dark);
+        }
+
+        /* Quick phrases */
+        .quick-phrases {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 8px;
+            padding: 0 2px;
+        }
+
+        .quick-phrase {
+            padding: 4px 10px;
+            background: transparent;
+            border: 0.5px solid var(--gray-light);
+            border-radius: 12px;
+            font-size: 11px;
+            color: var(--gray-dark);
+            cursor: pointer;
+            transition: all 0.15s ease;
+            font-weight: 300;
+        }
+
+        .quick-phrase:hover {
+            border-color: var(--gray);
+            color: var(--black);
+        }
+
+        /* Error toast */
+        .error-toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100px);
+            background: var(--black);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 16px;
+            font-size: 12px;
+            font-weight: 300;
+            letter-spacing: 0.5px;
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 1000;
+        }
+
+        .error-toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="chat-container" id="chatContainer">
+            <div class="empty-state" id="emptyState">
+                <p>记录你看的电影和剧集</p>
+                <p>打字或语音输入</p>
+            </div>
+        </div>
+
+        <div class="loading-bubble" id="loadingBubble">
+            <div class="bubble-content">
+                <div class="typing-dots">
+                    <span></span><span></span><span></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="input-area">
+            <div class="recording-ripple" id="recordingRipple"></div>
+            <div class="quick-phrases">
+                <button class="quick-phrase" onclick="insertText('今天看了 ')">今天看了</button>
+                <button class="quick-phrase" onclick="insertText('昨天看了 ')">昨天看了</button>
+                <button class="quick-phrase" onclick="insertText('刚看了 ')">刚看了</button>
+            </div>
+            <div class="input-bubble">
+                <textarea id="messageInput" placeholder="说说你看了什么" rows="1"></textarea>
+                <button class="icon-btn" id="voiceBtn" onclick="toggleVoice()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                        <line x1="12" y1="19" x2="12" y2="23"/>
+                        <line x1="8" y1="23" x2="16" y2="23"/>
+                    </svg>
+                </button>
+                <button class="icon-btn send-btn" id="sendBtn" onclick="sendMessage()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="22" y1="2" x2="11" y2="13"/>
+                        <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="error-toast" id="errorToast"></div>
+
+    <script>
+        // Config
+        const STORAGE_KEY = 'birds_and_bees_messages_v2';
+        const MAX_MESSAGES = 100;
+        let messages = [];
+        let isRecording = false;
+        let recognition = null;
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            loadMessages();
+            renderMessages();
+            initSpeechRecognition();
+            setupAutoResize();
+        });
+
+        // Load messages from localStorage
+        function loadMessages() {
+            try {
+                const stored = localStorage.getItem(STORAGE_KEY);
+                if (stored) {
+                    messages = JSON.parse(stored);
+                }
+            } catch (e) {
+                console.error('Load error:', e);
+                messages = [];
+            }
+        }
+
+        // Save messages to localStorage
+        function saveMessages() {
+            try {
+                if (messages.length > MAX_MESSAGES) {
+                    messages = messages.slice(-MAX_MESSAGES);
+                }
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+            } catch (e) {
+                console.error('Save error:', e);
+            }
+        }
+
+        // Render messages with streaming effect
+        function renderMessages() {
+            const container = document.getElementById('chatContainer');
+            const emptyState = document.getElementById('emptyState');
+
+            if (messages.length === 0) {
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+
+            let currentDate = '';
+            let html = '';
+
+            messages.forEach((msg, index) => {
+                const msgDate = formatDate(msg.timestamp);
+                if (msgDate !== currentDate) {
+                    currentDate = msgDate;
+                    html += `<div class="timeline-date"><span>${msgDate}</span></div>`;
+                }
+
+                const time = formatTime(msg.timestamp);
+                const statusHtml = msg.status === 'synced'
+                    ? '<span class="status-icon show">✓</span>'
+                    : '<span class="status-icon"></span>';
+
+                const animationDelay = index === messages.length - 1 ? 'animation-delay: 0.05s;' : '';
+
+                html += `
+                    <div class="chat-bubble-wrapper" data-index="${index}" style="${animationDelay}">
+                        <div class="chat-bubble user">
+                            <div class="bubble-content">${escapeHtml(msg.text)}</div>
+                            <div class="bubble-meta">
+                                <span class="time">${time}</span>
+                                ${statusHtml}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+            container.appendChild(emptyState);
+
+            // Setup swipe handlers
+            document.querySelectorAll('.chat-bubble-wrapper').forEach(wrapper => {
+                setupSwipeDelete(wrapper);
+            });
+
+            scrollToBottom();
+        }
+
+        // Format date
+        function formatDate(timestamp) {
+            const date = new Date(timestamp);
+            const today = new Date();
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+
+            if (date.toDateString() === today.toDateString()) {
+                return '今天';
+            } else if (date.toDateString() === yesterday.toDateString()) {
+                return '昨天';
+            } else {
+                return `${date.getMonth() + 1}月${date.getDate()}日`;
+            }
+        }
+
+        // Format time
+        function formatTime(timestamp) {
+            const date = new Date(timestamp);
+            return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+        }
+
+        // Escape HTML
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Scroll to bottom
+        function scrollToBottom() {
+            const container = document.getElementById('chatContainer');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // Insert text
+        function insertText(text) {
+            const input = document.getElementById('messageInput');
+            input.value += text;
+            input.focus();
+        }
+
+        // Auto resize textarea
+        function setupAutoResize() {
+            const input = document.getElementById('messageInput');
+            input.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = Math.min(this.scrollHeight, 80) + 'px';
+            });
+
+            input.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+        }
+
+        // Send message with streaming effect
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const text = input.value.trim();
+
+            if (!text) return;
+
+            // Add user message
+            const msg = {
+                id: Date.now(),
+                text: text,
+                timestamp: Date.now(),
+                status: 'pending'
+            };
+
+            messages.push(msg);
+            renderMessages();
+            saveMessages();
+
+            // Clear input
+            input.value = '';
+            input.style.height = 'auto';
+
+            // Show loading
+            document.getElementById('loadingBubble').classList.add('active');
+            scrollToBottom();
+
+            try {
+                const response = await fetch('/api/movie/add', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text })
+                });
+
+                const data = await response.json();
+
+                // Update message status
+                const lastMsg = messages[messages.length - 1];
+                if (data.success) {
+                    lastMsg.status = 'synced';
+                    lastMsg.notionUrl = data.notion_url;
+                } else {
+                    lastMsg.status = 'error';
+                    lastMsg.error = data.message;
+                    showError(data.message || '保存失败');
+                }
+
+                saveMessages();
+                renderMessages();
+
+            } catch (err) {
+                const lastMsg = messages[messages.length - 1];
+                lastMsg.status = 'error';
+                lastMsg.error = err.message;
+                saveMessages();
+                renderMessages();
+                showError('网络错误');
+            }
+
+            document.getElementById('loadingBubble').classList.remove('active');
+        }
+
+        // Show error toast
+        function showError(message) {
+            const toast = document.getElementById('errorToast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // Swipe to delete (local only)
+        function setupSwipeDelete(wrapper) {
+            let startX = 0;
+            let currentX = 0;
+            let isSwiping = false;
+
+            wrapper.addEventListener('touchstart', (e) => {
+                startX = e.touches[0].clientX;
+                isSwiping = false;
+            }, { passive: true });
+
+            wrapper.addEventListener('touchmove', (e) => {
+                currentX = e.touches[0].clientX;
+                const diff = startX - currentX;
+
+                if (diff > 5) {
+                    isSwiping = true;
+                    wrapper.classList.add('swiping');
+                    wrapper.style.transform = `translateX(-${Math.min(diff, 80)}px)`;
+                }
+            }, { passive: true });
+
+            wrapper.addEventListener('touchend', () => {
+                const diff = startX - currentX;
+
+                if (isSwiping && diff > 60) {
+                    const index = parseInt(wrapper.dataset.index);
+                    deleteMessage(index, wrapper);
+                } else {
+                    wrapper.style.transform = 'translateX(0)';
+                    setTimeout(() => {
+                        wrapper.classList.remove('swiping');
+                        wrapper.style.transform = '';
+                    }, 200);
+                }
+            });
+        }
+
+        // Delete message (local only)
+        function deleteMessage(index, wrapper) {
+            wrapper.classList.add('removing');
+
+            setTimeout(() => {
+                messages.splice(index, 1);
+                saveMessages();
+                renderMessages();
+            }, 300);
+        }
+
+        // Speech Recognition
+        function initSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+            if (!SpeechRecognition) {
+                console.log('Speech recognition not supported');
+                return;
+            }
+
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = 'zh-CN';
+
+            recognition.onresult = (event) => {
+                let transcript = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    transcript += event.results[i][0].transcript;
+                }
+                transcript = cleanTranscript(transcript);
+                document.getElementById('messageInput').value = transcript;
+                document.getElementById('messageInput').style.height = 'auto';
+                document.getElementById('messageInput').style.height = Math.min(document.getElementById('messageInput').scrollHeight, 80) + 'px';
+            };
+
+            recognition.onerror = (event) => {
+                console.error('Speech error:', event.error);
+                stopRecording();
+            };
+
+            recognition.onend = () => {
+                if (isRecording) {
+                    recognition.start();
+                }
+            };
+        }
+
+        // Clean transcript
+        function cleanTranscript(text) {
+            text = text.replace(/(.)\1{2,}/g, '$1$1');
+            const fillers = ['那个那个', '那个...那个', '嗯...', '啊...', '这个这个', '就是我', '就是那个', '可以说', '基本上', '然后那个', '我我我觉得', '我我我', '你你你'];
+            fillers.forEach(f => { text = text.replace(new RegExp(f, 'g'), ''); });
+            text = text.replace(/\s+/g, ' ').trim();
+            return text;
+        }
+
+        // Toggle voice recording
+        function toggleVoice() {
+            const btn = document.getElementById('voiceBtn');
+            const ripple = document.getElementById('recordingRipple');
+
+            if (isRecording) {
+                stopRecording();
+            } else {
+                isRecording = true;
+                btn.classList.add('recording');
+                ripple.classList.add('active');
+                if (recognition) recognition.start();
+            }
+        }
+
+        function stopRecording() {
+            isRecording = false;
+            document.getElementById('voiceBtn').classList.remove('recording');
+            document.getElementById('recordingRipple').classList.remove('active');
+            if (recognition) recognition.stop();
+
+            const text = document.getElementById('messageInput').value.trim();
+            if (text) sendMessage();
+        }
+    </script>
+</body>
+</html>
