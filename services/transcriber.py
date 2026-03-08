@@ -1,15 +1,30 @@
 """
 Whisper Transcription Service
 Uses OpenAI Whisper to transcribe audio files.
+
+Note: Requires openai-whisper package (not included in Vercel deployment).
+For serverless deployment, use OpenAI Whisper API instead.
 """
-import whisper
 from typing import Optional
 from config.settings import WHISPER_MODEL
+
+# Try to import whisper, fail gracefully if not installed
+try:
+    import whisper
+    WHISPER_AVAILABLE = True
+except ImportError:
+    WHISPER_AVAILABLE = False
 
 
 class Transcriber:
     def __init__(self, model_name: str = WHISPER_MODEL):
         """Initialize Whisper model."""
+        if not WHISPER_AVAILABLE:
+            raise ImportError(
+                "Whisper is not installed. "
+                "For local development: pip install openai-whisper "
+                "For Vercel: Use OpenAI Whisper API instead."
+            )
         self.model_name = model_name
         self.model = None
 

@@ -163,8 +163,13 @@ async def process_video(task_id: str, url: str, save_to_notion: bool):
         tasks[task_id]["message"] = f"Transcribing audio with Whisper..."
 
         # Step 3: Transcribe
-        transcriber = Transcriber()
-        transcript_result = transcriber.transcribe(audio_path)
+        try:
+            transcriber = Transcriber()
+            transcript_result = transcriber.transcribe(audio_path)
+        except ImportError as e:
+            tasks[task_id]["status"] = "failed"
+            tasks[task_id]["message"] = f"Transcription not available: {str(e)}. Install openai-whisper for local development."
+            return
 
         # Get AI client
         ai_client = get_ai_client()
